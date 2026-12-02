@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: auto-audit-crm
+    runtime: docker
+    plan: free
+    healthCheckPath: /
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GOOGLE_API_KEY
+        sync: false
+      - key: SERPER_API_KEY
+        sync: false
+      - key: GOOGLE_PLACES_API_KEY
+        sync: false
+      - key: DISABLE_BROWSER_CRAWL
+        value: "true"

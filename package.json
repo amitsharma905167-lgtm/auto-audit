@@ -1,0 +1,35 @@
+{
+  "name": "auto-audit-crm",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
+    "test:collectors": "tsx tests/collectors.test.ts",
+    "qa:diff": "tsx scripts/qa-diff.ts"
+  },
+  "dependencies": {
+    "@google/genai": "^1.0.0",
+    "@tailwindcss/postcss": "^4.1.4",
+    "@types/node": "^22.14.1",
+    "@types/react": "^19.1.2",
+    "@types/react-dom": "^19.1.2",
+    "cheerio": "^1.0.0",
+    "lucide-react": "^0.487.0",
+    "next": "^15.3.1",
+    "playwright-core": "^1.51.1",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "tailwindcss": "^4.1.4",
+    "typescript": "^5.8.3"
+  },
+  "devDependencies": {
+    "@types/pixelmatch": "^5.2.6",
+    "@types/pngjs": "^6.0.5",
+    "pixelmatch": "^6.0.0",
+    "pngjs": "^7.0.0",
+    "tsx": "^4.21.0"
+  }
+}

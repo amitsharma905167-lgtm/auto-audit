@@ -1,0 +1,9 @@
+node_modules/
+.next/
+.env
+data/*.db
+data/*.db-wal
+data/*.db-shm
+qa/
+important files 1/
+*.log
