@@ -41,10 +41,14 @@ function toDataUri(relPublicPath: string): string {
   return uri;
 }
 
-function buildFontFaces(inlineLocalAssets: boolean, skipFontInlining = false): string {
+function buildFontFaces(inlineLocalAssets: boolean, skipFontInlining = false, fontBaseFileUrl?: string): string {
   if (skipFontInlining) return '';
   const fontUrl = (file: string) =>
-    inlineLocalAssets ? toDataUri(`fonts/${file}`) : `/fonts/${file}`;
+    fontBaseFileUrl
+      ? `${fontBaseFileUrl.replace(/\/+$/, '')}/${file}`
+      : inlineLocalAssets
+        ? toDataUri(`fonts/${file}`)
+        : `/fonts/${file}`;
   return `
     @font-face {
       font-family: 'Liberation Sans';
@@ -116,10 +120,11 @@ function renderImpactDots(impact: number): string {
 export function renderReportHtml(
   rawSlots: ReportSlots,
   agency: AgencySettingsData,
-  options?: { inlineLocalAssets?: boolean; skipFontInlining?: boolean }
+  options?: { inlineLocalAssets?: boolean; skipFontInlining?: boolean; fontBaseFileUrl?: string }
 ): string {
   const inline = options?.inlineLocalAssets ?? true;
   const skipFonts = options?.skipFontInlining ?? false;
+  const fontBase = options?.fontBaseFileUrl;
   const s = enforceReportSlotLimits(rawSlots);
 
   const logoSrc = resolveImg(agency.agency_logo_url || '/report-assets/agency-logo.png', inline);
@@ -214,9 +219,13 @@ export function renderReportHtml(
 <html lang="en">
 <head>
 <meta charset="utf-8" />
+<meta name="color-scheme" content="light only" />
 <title>${escapeHtml(s.client_name)} — Website Audit Report</title>
 <style>
-  ${buildFontFaces(inline, skipFonts)}
+  ${buildFontFaces(inline, skipFonts, fontBase)}
+  :root {
+    color-scheme: light only;
+  }
   @page {
     size: 693.12pt 980.88pt;
     margin: 0;
@@ -229,7 +238,7 @@ export function renderReportHtml(
   html, body {
     margin: 0;
     padding: 0;
-    background: #ffffff;
+    background: #fefefe;
     font-family: 'Liberation Sans', Arial, sans-serif;
   }
   .page {
@@ -237,8 +246,19 @@ export function renderReportHtml(
     width: 693.12pt;
     height: 980.88pt;
     overflow: hidden;
-    background: #ffffff;
+    background: #fefefe;
     page-break-after: always;
+  }
+  @media print {
+    .p1-phone, .p1-float, .p1-phone-cta, .p3-after-card, .p4-pin, .p5-cta {
+      box-shadow: none !important;
+    }
+    .p1-float {
+      border-color: #d6dfeb !important;
+    }
+    .p1-phone {
+      border-color: #072a5c !important;
+    }
   }
   .page:last-child {
     page-break-after: auto;

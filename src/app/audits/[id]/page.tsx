@@ -188,29 +188,26 @@ export default function AuditReportPage() {
     setDownloadingPdf(true);
     setDownloadError('');
     try {
-      const res = await fetch(`/api/audits/${data.audit.id}/pdf?cleanup=1`);
-      if (!res.ok) {
-        const errText = await res.text().catch(() => '');
-        throw new Error(errText || `PDF export failed (${res.status})`);
+      // Phase 1: Generate PDF into short-lived temp buffer
+      const prep = await fetch(`/api/audits/${data.audit.id}/pdf`, { method: 'POST' });
+      const info = (await prep.json().catch(() => ({}))) as {
+        ok?: boolean;
+        downloadUrl?: string;
+        error?: string;
+      };
+      if (!prep.ok || !info.downloadUrl) {
+        throw new Error(info.error || `PDF export failed (${prep.status})`);
       }
-      const disp = res.headers.get('Content-Disposition') || '';
-      const match = disp.match(/filename="?([^"]+)"?/i);
-      const fallbackDomain = (slots?.client_domain || 'website').replace(/[^a-zA-Z0-9.-]+/g, '_');
-      const filename = match?.[1] || `Audit_${fallbackDomain}.pdf`;
 
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 4000);
-      setDownloadedAndCleaned(true);
+      // Phase 2: Native top-level HTTP GET download (goes straight into Phone My Files / Downloads)
+      window.location.assign(`${info.downloadUrl}&t=${Date.now()}`);
+
+      setTimeout(() => {
+        setDownloadedAndCleaned(true);
+        setDownloadingPdf(false);
+      }, 2200);
     } catch (err) {
       setDownloadError(err instanceof Error ? err.message : 'Could not download PDF');
-    } finally {
       setDownloadingPdf(false);
     }
   };

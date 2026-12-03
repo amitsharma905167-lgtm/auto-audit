@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { chromium, Browser, Page } from 'playwright-core';
@@ -154,17 +155,37 @@ export async function generateReportPdfBuffer(
   }
 ): Promise<Buffer> {
   return withBrowserLock(async () => {
-    const skipFontInlining = process.platform === 'linux';
+    const fontsDir = path.join(process.cwd(), 'public', 'fonts');
+    const hasLocalFonts = fs.existsSync(path.join(fontsDir, 'LiberationSans-Regular.ttf'));
+    const fontBaseFileUrl = hasLocalFonts ? pathToFileURL(fontsDir).toString() : undefined;
+    const renderOpts = {
+      inlineLocalAssets: true,
+      skipFontInlining: !hasLocalFonts && process.platform === 'linux',
+      fontBaseFileUrl,
+    };
+
+    const tmpHtmlPath = path.join(os.tmpdir(), `vgds-audit-${Date.now()}-${Math.random().toString(36).slice(2)}.html`);
     let activeSlots = slots;
-    let html = renderReportHtml(activeSlots, agency, { inlineLocalAssets: true, skipFontInlining });
+    let html = renderReportHtml(activeSlots, agency, renderOpts);
     const browser = await launchPlaywrightBrowser();
     try {
       const page = await browser.newPage({
         viewport: { width: 924, height: 1308 },
-        deviceScaleFactor: 1,
+        deviceScaleFactor: 2,
       });
-      await page.setContent(html, { waitUntil: 'load' });
-      await page.evaluate(() => document.fonts.ready);
+      await page.emulateMedia({ media: 'print' });
+
+      const loadHtml = async (content: string) => {
+        if (fontBaseFileUrl) {
+          fs.writeFileSync(tmpHtmlPath, content, 'utf8');
+          await page.goto(pathToFileURL(tmpHtmlPath).toString(), { waitUntil: 'load' });
+        } else {
+          await page.setContent(content, { waitUntil: 'load' });
+        }
+        await page.evaluate(() => document.fonts.ready);
+      };
+
+      await loadHtml(html);
 
       let overflows = await detectOverflowOnLoadedPage(page);
       if (overflows.length > 0 && options?.onOverflowRetry) {
@@ -172,9 +193,8 @@ export async function generateReportPdfBuffer(
           const nextSlots = await options.onOverflowRetry(overflows);
           if (!nextSlots) break;
           activeSlots = nextSlots;
-          html = renderReportHtml(activeSlots, agency, { inlineLocalAssets: true, skipFontInlining });
-          await page.setContent(html, { waitUntil: 'load' });
-          await page.evaluate(() => document.fonts.ready);
+          html = renderReportHtml(activeSlots, agency, renderOpts);
+          await loadHtml(html);
           overflows = await detectOverflowOnLoadedPage(page);
         }
       }
@@ -227,6 +247,11 @@ export async function generateReportPdfBuffer(
         })
       );
     } finally {
+      try {
+        if (fs.existsSync(tmpHtmlPath)) fs.unlinkSync(tmpHtmlPath);
+      } catch {
+        // ignore temp html cleanup
+      }
       await browser.close();
     }
   });
